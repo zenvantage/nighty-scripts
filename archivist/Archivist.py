@@ -2,11 +2,9 @@
 @nightyScript(
     name="Archivist",
     author="rzxu",
-    description="Archives messages, attachments, embeds, components, reactions, "
-                "links, custom emojis, stickers and author profiles from a server, "
-                "channel, thread or DM to local files. Read only: it never deletes, "
-                "edits, sends or reacts. Running it again adds only new messages.",
-    usage="Everything runs from the Archivist tab. No chat commands are registered."
+    description="Saves a server, channel, thread or DM to files on your PC. "
+                "It only reads, and running it again just grabs the new messages.",
+    usage="Open the Archivist tab."
 )
 def archivist_script():
     import asyncio
@@ -32,7 +30,7 @@ def archivist_script():
         aiohttp = None
 
     SCRIPT = "Archivist"
-    VERSION = "1.47"
+    VERSION = "1.48"
     PER_REQUEST = 100
     SAFE_CEILING_RPS = 8.0
     HARD_MAX_RPS = 250.0

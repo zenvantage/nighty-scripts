@@ -1,8 +1,8 @@
 # Archivist
 
-**Version 1.47** · by rzxu
+**Version 1.48** · by rzxu
 
-Saves messages from a server, channel, thread or DM to files on your PC.
+Saves a server, channel, thread or DM to files on your PC.
 
 ## What it saves
 

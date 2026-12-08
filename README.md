@@ -4,8 +4,8 @@ Scripts for [Nighty](https://nighty.one) by rzxu.
 
 | Script | Version | What it does |
 |---|---|---|
-| [Archivist](archivist) | 1.47 | Saves messages from a server, channel, thread or DM to files on your PC. |
-| [Custom UI](custom-ui) | 3.1 | Themes all of Nighty: colors, background, font, text size and corners. |
+| [Archivist](archivist) | 1.48 | Saves a server, channel, thread or DM to files on your PC. |
+| [Custom UI](custom-ui) | 3.2 | Changes how all of Nighty looks: colors, background, font, text size and corners. |
 
 ## How to install
 
@@ -14,6 +14,10 @@ Scripts for [Nighty](https://nighty.one) by rzxu.
 3. In Nighty, open the script editor and press **Reload all scripts**.
 
 Each script is one file and needs nothing else.
+
+## Heads up
+
+These scripts may be made with the help of AI.
 
 ## License
 

@@ -1,8 +1,10 @@
+# Custom UI - by rzxu
 @nightyScript(
     name="Custom UI",
     author="rzxu",
-    description="Theme all of Nighty: colors, background, font, text size and corners.",
-    usage="UI Script"
+    description="Change how all of Nighty looks: colors, background, font, "
+                "text size and corners.",
+    usage="Open the Custom UI tab."
 )
 def CustomUI():
     import base64

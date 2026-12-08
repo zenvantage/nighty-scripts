@@ -1,8 +1,8 @@
 # Custom UI
 
-**Version 3.1** · by rzxu
+**Version 3.2** · by rzxu
 
-Themes all of Nighty.
+Changes how all of Nighty looks.
 
 ## What you can change
 
