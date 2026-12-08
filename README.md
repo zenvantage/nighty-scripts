@@ -15,9 +15,9 @@ Scripts for [Nighty](https://nighty.one) by rzxu.
 
 Each script is one file and needs nothing else.
 
-## Heads up
+## Before you ask
 
-These scripts may be made with the help of AI.
+Was AI used? Maybe. Do the scripts work? Yes.
 
 ## License
 
