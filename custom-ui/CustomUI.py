@@ -548,9 +548,9 @@ NK.scan();
         save()
 
     ENGINE = r"""(function () {
-    if (window.TStudio && window.TStudio.ver === 'f0c86e2f2f') return;
+    if (window.TStudio && window.TStudio.ver === 'ff854e586a') return;
     var T = window.TStudio = window.TStudio || {};
-    T.ver = 'f0c86e2f2f';
+    T.ver = 'ff854e586a';
     var TOK = /color-mix\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|(?:hsla?|rgba?|oklch|oklab|lab|lch)\((?:[^()]|\([^()]*\))*\)|var\(--color-[\w-]+\)|#[0-9a-fA-F]{3,8}\b/g;
     var PROP = /^(color|caret-color|outline-color|background-color|background-image|border-(top|right|bottom|left|block|inline)(-start|-end)?-color|box-shadow|--tw-(gradient-(from|via|to)|shadow-color|ring-color))$/;
     var SHORT = {
@@ -1166,7 +1166,21 @@ NK.scan();
         font(null);
         video({});
     };
-    ['apply', 'set', 'live', 'clear'].forEach(function (k) {
+    T.off = function () {
+        cancelAnimationFrame(setFrame);
+        cancelAnimationFrame(pending);
+        pending = 0;
+        clearTimeout(fitTimer);
+        if (fitObs) { fitObs.disconnect(); fitObs = null; }
+        T.cfg = null;
+        T.clear();
+        var main = mainEl();
+        if (main) { main.style.zoom = ''; main.style.removeProperty('--ts-z'); }
+        ['ts-tilt', 'ts-video', 'ts-ui'].forEach(function (id) { var n = document.getElementById(id); if (n) n.remove(); });
+        var app = document.querySelector('.ts-app');
+        if (app) app.classList.remove('ts-app');
+    };
+    ['apply', 'set', 'live', 'clear', 'off'].forEach(function (k) {
         var f = T[k];
         T[k] = function () {
             try { return f.apply(T, arguments); } catch (e) { if (!T.failed) { T.failed = 1; console.warn('Custom UI could not style this page:', e); } }
@@ -2095,10 +2109,27 @@ if (input) { input.focus(); input.select(); } else ok.focus();
         threading.Thread(target=recover, name="CustomUI-recover", daemon=True).start()
 
     def watch():
+        tick = 0
+        stamp = None
         while True:
-            time.sleep(3)
-            if not current() or not still_on():
+            time.sleep(0.25)
+            if not current():
                 return
+            try:
+                now = enabled.stat().st_mtime
+            except OSError:
+                now = stamp
+            if now != stamp:
+                stamp = now
+                if not still_on():
+                    try:
+                        evaluate_js("window.TStudio&&TStudio.off()")
+                    except Exception:
+                        pass
+                    return
+            tick += 1
+            if tick % 12:
+                continue
             try:
                 evaluate_js(CHECK)
             except Exception:
