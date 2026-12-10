@@ -548,9 +548,9 @@ NK.scan();
         save()
 
     ENGINE = r"""(function () {
-    if (window.TStudio && window.TStudio.ver === 'ff854e586a') return;
+    if (window.TStudio && window.TStudio.ver === '6f3d373d1c') return;
     var T = window.TStudio = window.TStudio || {};
-    T.ver = 'ff854e586a';
+    T.ver = '6f3d373d1c';
     var TOK = /color-mix\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|(?:hsla?|rgba?|oklch|oklab|lab|lch)\((?:[^()]|\([^()]*\))*\)|var\(--color-[\w-]+\)|#[0-9a-fA-F]{3,8}\b/g;
     var PROP = /^(color|caret-color|outline-color|background-color|background-image|border-(top|right|bottom|left|block|inline)(-start|-end)?-color|box-shadow|--tw-(gradient-(from|via|to)|shadow-color|ring-color))$/;
     var SHORT = {
@@ -788,13 +788,14 @@ NK.scan();
         var APP = document.querySelector('[class*="_app_"]') ? '[class*="_app_"]' : '.ts-app', moving = cfg.zoom !== 100 || cfg.ox || cfg.oy || cfg.fill || cfg.tilt, bg = [];
         if (cfg.bg && VIDEO.test(cfg.bg)) bg.push(APP + '{background-image:none;isolation:isolate}');
         else {
-            var url = cfg.bg || nightyBg(), r = moving ? ratio(url) : 0;
+            var url = cfg.bg || nightyBg(), r = moving || cfg.bg ? ratio(url) : 0;
+            if (!moving) r = 0;
             if (r && !LOADED[url]) r = 0;
-            if (cfg.bg && !r) bg.push(APP + (moving ? '{background-image:none}' : '{background-image:url(' + JSON.stringify(cfg.bg) + ')}'));
+            if (cfg.bg && !r) bg.push(APP + (moving ? '{background-image:none}' : '{background-image:url(' + JSON.stringify(source(cfg.bg)) + ')}'));
             if (r) {
                 if (!shownAt[url]) shownAt[url] = Date.now();
                 var fade = Date.now() - shownAt[url] < 700 ? ';animation:ts-in .5s ease-out' : '';
-                var u = 'url(' + JSON.stringify(url) + ')', z = cfg.zoom / 100;
+                var u = 'url(' + JSON.stringify(source(url)) + ')', z = cfg.zoom / 100;
                 var w = 'calc(max(100vw, 100vh * ' + r.toFixed(5) + ') * ' + z + ')';
                 var h = 'calc(max(100vw, 100vh * ' + r.toFixed(5) + ') * ' + (z / r).toFixed(5) + ')';
                 var at = 'calc(50vw - ' + w + ' / 2 + ' + cfg.ox + 'vw) calc(50vh - ' + h + ' / 2 + ' + cfg.oy + 'vh)';
@@ -880,11 +881,18 @@ NK.scan();
     function ratio(url) {
         if (!url) return 0;
         if (url in RATIO) return RATIO[url];
-        var known = SAVED_R[url] || 0;
-        RATIO[url] = known;
-        var im = new Image();
+        RATIO[url] = SAVED_R[url] || 0;
+        load(url, source(url));
+        return RATIO[url];
+    }
+
+    var BLOB = {}, asked = {};
+    function source(url) { return BLOB[url] || url; }
+    function load(url, from) {
+        var im = new Image(), done = false;
         var ready = function () {
-            if (!im.naturalHeight) return;
+            if (done || !im.naturalHeight) return;
+            done = true;
             var r = im.naturalWidth / im.naturalHeight;
             if (Math.abs(r - (SAVED_R[url] || 0)) > .001) {
                 SAVED_R[url] = r;
@@ -894,10 +902,33 @@ NK.scan();
             LOADED[url] = true;
             if (T.cfg) render(T.cfg, false);
         };
-        im.onload = function () { im.decode ? im.decode().then(ready, ready) : ready(); };
-        im.src = url;
-        return known;
+        im.onload = function () {
+            if (im.decode) im.decode().then(ready, ready);
+            else ready();
+            setTimeout(ready, 1500);
+        };
+        if (from === url) {
+            im.onerror = function () { ask(url); };
+            setTimeout(function () { if (!im.complete) ask(url); }, 8000);
+        }
+        im.src = from;
     }
+    function ask(url) {
+        if (asked[url] || BLOB[url] || !/^https?:/i.test(url)) return;
+        asked[url] = 1;
+        var api = window.pywebview && window.pywebview.api;
+        if (!api || !api.customCallback) { setTimeout(function () { delete asked[url]; ask(url); }, 2000); return; }
+        try { Promise.resolve(api.customCallback('ts_image', url)).catch(function () { }); } catch (e) { }
+    }
+    T.image = function (url, data) {
+        if (!data) { setTimeout(function () { delete asked[url]; delete RATIO[url]; if (T.cfg) render(T.cfg, false); }, 30000); return; }
+        var head = data.slice(0, data.indexOf(',')), raw = atob(data.slice(head.length + 1)), bytes = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        BLOB[url] = URL.createObjectURL(new Blob([bytes], { type: head.slice(5).split(';')[0] }));
+        load(url, BLOB[url]);
+        if (T.cfg) render(T.cfg, false);
+    };
+    T.source = source;
     var SAVED_R = stored('ts-ratio'), LOADED = {}, shownAt = {};
 
     function appEl() {
@@ -915,6 +946,7 @@ NK.scan();
         if (DEFAULT_BG) return DEFAULT_BG;
         var app = appEl();
         var m = app && getComputedStyle(app).backgroundImage.match(/url\("?([^")]+)"?\)/);
+        if (m && /^blob:/.test(m[1])) return null;
         if (m && !(T.cfg && m[1] === T.cfg.bg)) DEFAULT_BG = m[1];
         return m ? m[1] : null;
     }
@@ -1419,68 +1451,60 @@ NK.scan();
         }
         return '#808080';
     }
-    function gap(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
-    function pick(px) {
-        var bins = [], all = [], i, n = 0, sumA = 0, sumB = 0, sumL = 0;
-        for (i = 0; i < 36; i++) bins.push({ w: 0, l: 0, c: 0, a: 0, b: 0 });
-        for (i = 0; i < px.length; i += 4) {
+    function shades(px) {
+        var cells = {}, n = 0, groups = [];
+        for (var i = 0; i < px.length; i += 4) {
             if (px[i + 3] < 128) continue;
             var p = toLch(px[i], px[i + 1], px[i + 2]), rad = p[2] * Math.PI / 180;
+            var a = p[1] * Math.cos(rad), b = p[1] * Math.sin(rad);
+            var key = Math.round(p[0] / .04) + ',' + Math.round(a / .03) + ',' + Math.round(b / .03);
+            var cell = cells[key] || (cells[key] = { w: 0, l: 0, a: 0, b: 0 });
+            cell.w++; cell.l += p[0]; cell.a += a; cell.b += b;
             n++;
-            sumL += p[0];
-            sumA += p[1] * Math.cos(rad);
-            sumB += p[1] * Math.sin(rad);
-            if (p[1] < .04 || p[0] < .2 || p[0] > .95) continue;
-            var bin = bins[Math.floor(p[2] / 10) % 36], w = p[1] * (1 - Math.abs(p[0] - .62));
-            bin.w += w; bin.l += p[0] * w; bin.c += p[1] * w;
-            bin.a += Math.cos(rad) * w; bin.b += Math.sin(rad) * w;
         }
         if (!n) throw new Error('empty');
-        var peaks = bins.map(function (b) {
-            return { w: b.w, l: b.w ? b.l / b.w : 0, c: b.w ? b.c / b.w : 0, h: (Math.atan2(b.b, b.a) * 180 / Math.PI + 360) % 360 };
-        }).filter(function (b) { return b.w > 0; }).sort(function (x, y) { return y.w - x.w; });
-        var base = (Math.atan2(sumB, sumA) * 180 / Math.PI + 360) % 360, chroma = Math.hypot(sumA, sumB) / n;
-        var dom = peaks[0] || { h: base, c: chroma, l: .6 };
-        var accent = peaks.find(function (p) { return p.c > .08; }) || dom;
-        var total = peaks.reduce(function (s, p) { return s + p.w; }, 0);
-        var second = peaks.filter(function (p) { return p !== accent && gap(p.h, accent.h) > 40 && p.c > .06 && p.w > total * .005; })
-            .sort(function (x, y) { return y.w * y.c - x.w * x.c; })[0] || accent;
-        var red = peaks.find(function (p) { return (p.h < 40 || p.h > 340) && p.c > .08; });
-        var v = auto.n, tone, tint, plain = chroma > .015 ? base : dom.h;
-        if (v < 6) {
-            tone = [
-                { l: .68, c: 1, s: .34, b: .46, h: .22, soft: 1 },
-                { l: .72, c: 1.2, s: .27, b: .38, h: .16, soft: 1.5 },
-                { l: .78, c: .75, s: .39, b: .5, h: .26, soft: .6 }
-            ][Math.floor(v / 2)];
-            if (v % 2) {
-                var lead = second !== accent ? second : { h: (accent.h + 150) % 360, c: accent.c, l: accent.l };
-                second = accent;
-                accent = lead;
-            }
-            tint = v >= 2 && v < 4 ? accent.h : plain;
-        } else {
-            var rnd = function (a, b) { return a + Math.random() * (b - a); };
-            var any = function (list) { return list[Math.floor(Math.random() * list.length)]; };
-            var pool = peaks.filter(function (p) { return p.c > .05 && p.w > total * .003; });
-            if (!pool.length) pool = [accent, second];
-            var first = any(pool);
-            var rest = pool.filter(function (p) { return gap(p.h, first.h) > 30; });
-            second = rest.length ? any(rest) : { h: (first.h + rnd(120, 210)) % 360, c: first.c, l: first.l };
-            accent = { h: (first.h + rnd(-12, 12) + 360) % 360, c: first.c, l: first.l };
-            tone = { l: rnd(.64, .8), c: rnd(.75, 1.25), s: rnd(.26, .4), b: rnd(.36, .52), h: rnd(.14, .27), soft: rnd(.6, 1.6) };
-            tint = Math.random() < .5 ? accent.h : plain;
+        Object.keys(cells).map(function (k) { return cells[k]; }).sort(function (x, y) { return y.w - x.w; }).forEach(function (c) {
+            var l = c.l / c.w, a = c.a / c.w, b = c.b / c.w;
+            var g = groups.find(function (o) { return Math.hypot(l - o.L, 2 * (a - o.A), 2 * (b - o.B)) < .17; });
+            if (!g) groups.push(g = { L: l, A: a, B: b, w: 0, l: 0, a: 0, b: 0 });
+            g.w += c.w; g.l += c.l; g.a += c.a; g.b += c.b;
+        });
+        var all = groups.map(function (g) {
+            var a = g.a / g.w, b = g.b / g.w;
+            return { share: g.w / n, l: g.l / g.w, c: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 };
+        }).sort(function (x, y) { return y.share - x.share; });
+        return all.filter(function (s, i) { return !i || s.share >= .004 || (s.c > .1 && s.share >= .001); });
+    }
+    function pick(px) {
+        var found = shades(px), main = found[0], rest = found.slice(1), v = auto.n;
+        var light = found.filter(function (s) { return s.l > .75 && s.share >= .01; })[0] || main;
+        if (rest.length > 2) rest = rest.filter(function (s) { return s !== light; });
+        if (!rest.length) rest = [{ share: 0, l: main.l < .5 ? main.l + .4 : main.l - .4, c: main.c, h: main.h }];
+        var rank = function (i) { return rest[Math.round(i * (rest.length - 1) / 4)]; };
+        var use = { border: rank(0), muted: rank(1), icon: rank(2), accent: rank(3), scrollbar: rank(4) };
+        var lift = [0, .05, -.04, .09, -.07, .03][v % 6], depth = 0;
+        if (v) {
+            var small = ['muted', 'icon', 'accent', 'scrollbar'], held = small.map(function (k) { return use[k]; });
+            small.forEach(function (k, i) { use[k] = held[(i + v) % 4]; });
         }
-        var soft = Math.min(.06, Math.max(.015, chroma * .9 * tone.soft));
-        var acc = toHex(tone.l, clamp(accent.c * tone.c, .08, .18), accent.h);
+        if (v >= 6) {
+            lift = Math.random() * .16 - .08;
+            depth = Math.random() * .08 - .03;
+            ['border', 'muted', 'icon', 'accent', 'scrollbar'].forEach(function (k) {
+                if (Math.random() < .4) use[k] = rest[Math.floor(Math.random() * rest.length)];
+            });
+        }
+        var tone = function (s, low, high, most, add) { return toHex(clamp(s.l + (add || 0), low, high), Math.min(s.c, most), s.h); };
+        var red = found.find(function (s) { return (s.h < 40 || s.h > 340) && s.c > .08; });
         return {
-            accent: acc, scrollbar: acc,
-            icon: toHex(.76, clamp(second.c * tone.c, .07, .15), second.h),
-            text: toHex(.95, .015, tint),
-            muted: toHex(.76, Math.min(.035, soft), tint),
-            surface: toHex(tone.s, soft, tint),
-            border: toHex(tone.b, Math.min(.07, soft * 1.4), tint),
-            chrome: toHex(tone.h, Math.min(.04, soft), tint),
+            surface: tone(main, .16, .36, .09, depth),
+            chrome: tone(main, .1, .3, .07, depth - .05),
+            text: toHex(clamp(light.l, .91, .97), Math.min(light.c, .035), light.h),
+            border: tone(use.border, .3, .55, .09, lift),
+            muted: tone(use.muted, .68, .8, .07, lift),
+            icon: tone(use.icon, .64, .86, .15, lift),
+            accent: tone(use.accent, .56, .82, .18, lift),
+            scrollbar: tone(use.scrollbar, .45, .85, .18, lift),
             danger: toHex(.64, .19, red ? red.h : 25)
         };
     }
@@ -1650,7 +1674,7 @@ NK.scan();
             var box = ov.querySelector('.ts-frame-box'), pic = ov.querySelector('.ts-pic'), fill = ov.querySelector('.ts-fill');
             var q = function (s) { return ov.querySelector(s); }, inputs = ov.querySelectorAll('[data-k]');
             pic.src = url;
-            fill.style.backgroundImage = 'url(' + JSON.stringify(url) + ')';
+            fill.style.backgroundImage = 'url(' + JSON.stringify(S.source ? S.source(url) : url) + ')';
             function draw() {
                 if (pic.naturalWidth) r = pic.naturalWidth / pic.naturalHeight;
                 else if (pic.videoWidth) r = pic.videoWidth / pic.videoHeight;
@@ -1929,6 +1953,32 @@ if (input) { input.focus(); input.select(); } else ok.focus();
         dialog(reset, kind="confirm", title="Reset colors?", confirm="Reset", danger=True,
                text="All nine colors go back to Nighty's own. Everything else stays as it is.")
 
+    def download(url):
+        import urllib.request
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                kind = resp.headers.get_content_type()
+                body = resp.read(12 * 1024 * 1024 + 1)
+            if kind.startswith("image/") and len(body) <= 12 * 1024 * 1024:
+                return "data:%s;base64,%s" % (kind, base64.b64encode(body).decode("ascii"))
+            print("Custom UI: that link is not an image under 12 MB (%s)" % kind)
+        except Exception as e:
+            print("Custom UI: the background could not be downloaded (%s)" % e)
+        return ""
+
+    def ts_image(url=None, *_):
+        if url != cfg["bg"] or not str(url).startswith("http"):
+            return
+
+        def work():
+            print("Custom UI: the page could not load the background, downloading it instead")
+            evaluate_js("window.TStudio&&TStudio.image(%s,%s)" % (json.dumps(url), json.dumps(download(url))))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    callback_store.register(ts_image)
+
     def auto_done():
         evaluate_js("window.TSField && TSField.autoDone()")
 
@@ -1949,18 +1999,10 @@ if (input) { input.focus(); input.select(); } else ok.focus();
             return
         url = data.get("fetch")
         if isinstance(url, str) and URL.fullmatch(url) and url.startswith("http"):
-            import urllib.request
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    kind = resp.headers.get_content_type()
-                    body = resp.read(12 * 1024 * 1024 + 1)
-                if kind.startswith("image/") and len(body) <= 12 * 1024 * 1024:
-                    data_url = "data:%s;base64,%s" % (kind, base64.b64encode(body).decode("ascii"))
-                    evaluate_js("TSField.palette(%s)" % json.dumps(data_url))
-                    return
-            except Exception:
-                pass
+            data_url = download(url)
+            if data_url:
+                evaluate_js("TSField.palette(%s)" % json.dumps(data_url))
+                return
         auto_done()
         reason = {"video": "Automatic works with images, not videos.", "none": "Add a background image first."}
         say("Couldn't match colors", reason.get(data.get("error"), "The background image couldn't be read."), "ERROR")
