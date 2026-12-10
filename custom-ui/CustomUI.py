@@ -548,9 +548,12 @@ NK.scan();
         save()
 
     ENGINE = r"""(function () {
-    if (window.TStudio && window.TStudio.ver === '6f3d373d1c') return;
-    var T = window.TStudio = window.TStudio || {};
-    T.ver = '6f3d373d1c';
+    if (window.TStudio && window.TStudio.ver === '38fdb04871') return;
+    if (window.TStudio) window.TStudio.cfg = null;
+    var T = window.TStudio = {};
+    var stale = document.querySelector('main');
+    if (stale) stale.style.zoom = '';
+    T.ver = '38fdb04871';
     var TOK = /color-mix\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|(?:hsla?|rgba?|oklch|oklab|lab|lch)\((?:[^()]|\([^()]*\))*\)|var\(--color-[\w-]+\)|#[0-9a-fA-F]{3,8}\b/g;
     var PROP = /^(color|caret-color|outline-color|background-color|background-image|border-(top|right|bottom|left|block|inline)(-start|-end)?-color|box-shadow|--tw-(gradient-(from|via|to)|shadow-color|ring-color))$/;
     var SHORT = {
@@ -563,8 +566,8 @@ NK.scan();
     var SKIP = { 'ts-theme': 1, 'ts-bg': 1, 'ts-extra': 1, 'ts-layer': 1, 'custom-bg-override': 1 };
     var KEEP = /ts-swatch|::?(before|after)/;
     var entries = [], mainKey = null, pending = 0, RATIO = {}, DEFAULT_BG = null, lastSig = null, tiltAt = [0, 0];
-    var TEXT = { xs: .75, sm: .875, base: 1, lg: 1.125, xl: 1.25, '2xl': 1.5, '3xl': 1.875, '4xl': 2.25 };
-    var HERO = { tiny: [.75, 1], small: [.875, 1.25], medium: [1, 1.5], large: [1.125, 1.75] };
+    var LINE = { xs: 1.3333, sm: 1.4286, base: 1.5, lg: 1.5556, xl: 1.4, '2xl': 1.3333 };
+    var HERO = { tiny: 1, small: 1.25, medium: 1.5, large: 1.75 };
     var RAD = { xs: .125, sm: .25, md: .375, lg: .5, xl: .75, '2xl': 1, '3xl': 1.5 };
     var HRAD = { small: 8, medium: 12, large: 14 };
     var VIDEO = /\.(mp4|webm|mov|m4v|ogv)([?#]|$)/i;
@@ -751,19 +754,34 @@ NK.scan();
             root.push('--font-metropolis:' + f, '--font-sans:' + f);
             css.push('body,[class*="_app_"],.ts-app{font-family:' + f + '}');
         }
-        var fit = cfg.font ? widthRatio(cfg.font) : 1;
-        if (fit < .995) {
-            Object.keys(TEXT).forEach(function (n) { root.push('--text-' + n + ':' + (TEXT[n] * fit).toFixed(4) + 'rem'); });
-            Object.keys(HERO).forEach(function (n) {
-                dark.push('--heroui-font-size-' + n + ':' + (HERO[n][0] * fit).toFixed(4) + 'rem', '--heroui-line-height-' + n + ':' + (HERO[n][1] * Math.max(fit, .9)).toFixed(4) + 'rem');
-            });
+        var size = (cfg.size || 100) / 100, face, fit, xh;
+        if (cfg.font || size !== 1) {
+            face = cfg.font || 'Metropolis';
+            fit = widthRatio(face);
+            xh = exHeight(face);
+            if (xh && Math.abs(fit * size - 1) > .004) {
+                css.push(':root{font-size-adjust:' + (xh * fit * size).toFixed(4) + '}');
+                css.push('nav,header.fixed{font-size-adjust:' + (xh * fit).toFixed(4) + '}.monaco-editor{font-size-adjust:none}');
+            }
         }
-        if (cfg.size > 100) css.push('main{align-items:safe center}main :has(> .monaco-editor){zoom:calc(1 / var(--ts-z, 1))}main [class*="absolute"][class*="w-[700px]"]{width:min(700px, calc(100% - 300px))}');
-        if (cfg.font) {
+        if (size > 1) {
+            var lh = function (v) { return (v * (1 + (size - 1) * .8)).toFixed(4); };
+            Object.keys(LINE).forEach(function (n) { root.push('--text-' + n + '--line-height:' + lh(LINE[n])); });
+            Object.keys(HERO).forEach(function (n) { dark.push('--heroui-line-height-' + n + ':' + lh(HERO[n]) + 'rem'); });
+            css.push('main :is([class*="leading-[1.1]"],[class*="leading-none"],[class~="leading-5"]){line-height:1.3}');
+        }
+        if (size > 1.1 && xh) css.push('main .card [class~="w-auto"][class~="flex-col"]{font-size-adjust:' + (xh * fit * 1.1).toFixed(4) + '}');
+        css.push('.recharts-wrapper,.apexcharts-canvas{font-size-adjust:none}');
+        var RING = 'main svg[height="100"]';
+        if (cfg.font || size !== 1) css.push(RING + ' ~ div,' + RING + ' ~ p{font-size-adjust:' + (xh ? (xh * fit).toFixed(4) : 'none') + '}');
+        css.push(RING + ' ~ div{margin-top:-6px;line-height:1}' + RING + ' ~ div span.block{margin:0;line-height:1.1;font-size:1.5rem}' + RING + ' ~ div > :last-child span.block{font-size:.875rem;color:#cbd5e1}');
+        css.push(RING + ' ~ p{bottom:-14px;padding:3px 8px;line-height:1.3}');
+        if (size > 1) css.push('main{overflow-y:auto;align-items:safe center}main [class*="absolute"][class*="w-[700px]"]{width:min(700px, calc(100% - 300px))}');
+        if (cfg.font || size > 1) {
             css.push('.bg-clip-text{padding:.22em .06em;margin:-.22em -.06em}');
             css.push('[class*="leading-"].bg-clip-text{line-height:max(var(--tw-leading, 0px), 1.12em)}');
         }
-        css.push('nav [class*="_item_"] svg{flex-shrink:0}');
+        css.push('nav [class*="_item_"] button>*{flex-shrink:0}');
         if (cfg.bg || Object.keys(col).some(function (c) { return col[c]; })) {
             var tone = function (k, fallback) { return col[k] ? 'var(--ts-' + k + ')' : fallback; };
             var MIN = 'header button[aria-label="Minimize"]', TRAY = 'header button[aria-label="Hide to tray"]', CLOSE = 'header button[aria-label="Close"]';
@@ -845,7 +863,16 @@ NK.scan();
             localStorage.setItem(key, JSON.stringify(out));
         } catch (e) { }
     }
-    var WIDTHS = {}, SAVED_W = stored('ts-fontw');
+    var WIDTHS = {}, SAVED_W = stored('ts-fontw2');
+    function exHeight(name) {
+        var e = document.createElement('div');
+        e.style.cssText = 'position:absolute;visibility:hidden;font-size:1000px;font-size-adjust:none;width:1ex;height:0';
+        e.style.fontFamily = JSON.stringify(name) + ', sans-serif';
+        document.body.appendChild(e);
+        var x = e.getBoundingClientRect().width / 1000;
+        e.remove();
+        return x;
+    }
     function widthRatio(name) {
         if (name in WIDTHS) return WIDTHS[name];
         var sample = 'Enable Nighty Discoverable Giveaway Joiner 0123456789', c = document.createElement('canvas').getContext('2d');
@@ -853,19 +880,21 @@ NK.scan();
             c.font = '16px Metropolis, sans-serif';
             var base = c.measureText(sample).width;
             c.font = '16px ' + JSON.stringify(name) + ', sans-serif';
-            return Math.max(.72, Math.min(1, base / c.measureText(sample).width));
+            return Math.max(.5, Math.min(1, base / c.measureText(sample).width));
         };
         WIDTHS[name] = SAVED_W[name] || 1;
+        var seen = 0;
         var done = function () {
             var ready = !document.fonts || document.fonts.check('16px ' + JSON.stringify(name));
             if (!ready) return;
-            var r = measure();
+            var r = measure(), x = exHeight(name);
             if (Math.abs(r - (SAVED_W[name] || 0)) > .005) {
                 SAVED_W[name] = r;
-                keep('ts-fontw', SAVED_W);
+                keep('ts-fontw2', SAVED_W);
             }
-            if (Math.abs(r - WIDTHS[name]) > .005) {
+            if (Math.abs(r - WIDTHS[name]) > .005 || Math.abs(x - seen) > .002) {
                 WIDTHS[name] = r;
+                seen = x;
                 if (T.cfg) render(T.cfg, false);
             }
         };
@@ -1033,80 +1062,6 @@ NK.scan();
     window.addEventListener('mousemove', tiltMove, { passive: true });
     document.addEventListener('mouseleave', function () { tiltMove(null); });
 
-    function textState(main) {
-        var out = [], all = main.querySelectorAll('*');
-        for (var i = 0; i < all.length && out.length < 900; i++) {
-            var e = all[i], has = false;
-            if (e.closest('svg,.monaco-editor')) continue;
-            for (var j = 0; j < e.childNodes.length; j++) if (e.childNodes[j].nodeType === 3 && e.childNodes[j].textContent.trim()) { has = true; break; }
-            if (!has) continue;
-            var range = document.createRange();
-            range.selectNodeContents(e);
-            var rects = range.getClientRects(), lines = {}, n = 0, box = range.getBoundingClientRect();
-            if (!box.width) continue;
-            for (var k = 0; k < rects.length; k++) { var top = Math.round(rects[k].top / 4); if (!lines[top]) { lines[top] = 1; n++; } }
-            out.push({ e: e, lines: n, r: box });
-        }
-        return out;
-    }
-
-    function spill(main) {
-        return Math.max(main.scrollHeight - main.clientHeight, main.scrollWidth - main.clientWidth, 0);
-    }
-
-    function damage(main, base) {
-        if (spill(main) > base.spill + 2) return Infinity;
-        var now = textState(main), lines = new Map(), bad = 0;
-        base.forEach(function (b) { lines.set(b.e, b.lines); });
-        now.forEach(function (t) { var was = lines.get(t.e); if (was && t.lines > was + 1) bad++; });
-        for (var i = 0; i < now.length; i++) {
-            for (var j = i + 1; j < now.length; j++) {
-                var a = now[i], b = now[j];
-                if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
-                var w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-                if (w > 3 && h > 3) bad++;
-            }
-        }
-        return bad;
-    }
-
-    var fitBusy = false, fitTimer = 0, fitObs = null;
-    function mainEl() { return document.querySelector('main') || document.querySelector('[role=main]'); }
-    function fitMain() {
-        var main = mainEl(), want = T.cfg ? T.cfg.size / 100 : 1;
-        if (!main) return;
-        var clear = function () { main.style.zoom = ''; main.style.removeProperty('--ts-z'); };
-        fitBusy = true;
-        try {
-            clear();
-            if (want <= 1 || main.querySelector('.ts-field')) return;
-            var base = textState(main);
-            base.spill = spill(main);
-            var limit = damage(main, base);
-            for (var z = want; z > 1.001; z = Math.round((z - .05) * 100) / 100) {
-                main.style.zoom = z;
-                main.style.setProperty('--ts-z', z);
-                if (damage(main, base) <= limit) return;
-            }
-            clear();
-        } finally {
-            fitBusy = false;
-        }
-    }
-
-    function watchFit() {
-        var main = mainEl();
-        if (!main || (fitObs && fitObs.target === main)) return;
-        if (fitObs) fitObs.disconnect();
-        fitObs = new MutationObserver(function () {
-            if (!fitBusy) fitSoon(350);
-        });
-        fitObs.observe(main, { childList: true, subtree: true });
-        fitObs.target = main;
-    }
-    function fitSoon(ms) { clearTimeout(fitTimer); fitTimer = setTimeout(fitMain, ms); }
-    window.addEventListener('resize', function () { fitSoon(250); });
-
     function signature() {
         var parts = [];
         for (var s = 0; s < document.styleSheets.length; s++) {
@@ -1135,8 +1090,6 @@ NK.scan();
         font(cfg.font);
         video(cfg);
         tiltDraw();
-        watchFit();
-        fitSoon(60);
         return n;
     }
 
@@ -1202,12 +1155,8 @@ NK.scan();
         cancelAnimationFrame(setFrame);
         cancelAnimationFrame(pending);
         pending = 0;
-        clearTimeout(fitTimer);
-        if (fitObs) { fitObs.disconnect(); fitObs = null; }
         T.cfg = null;
         T.clear();
-        var main = mainEl();
-        if (main) { main.style.zoom = ''; main.style.removeProperty('--ts-z'); }
         ['ts-tilt', 'ts-video', 'ts-ui'].forEach(function (id) { var n = document.getElementById(id); if (n) n.remove(); });
         var app = document.querySelector('.ts-app');
         if (app) app.classList.remove('ts-app');
@@ -1240,6 +1189,7 @@ NK.scan();
 .flex-wrap:has(.ts-field) .card > .flex.w-full{flex-wrap:wrap;row-gap:10px}
 .flex-wrap:has(.ts-field) .card > .flex.w-full > *{flex:1 1 auto;min-width:fit-content;width:auto;max-width:none}
 .flex-wrap:has(.ts-field) .card > .flex.w-full:has([role="switch"]){display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 16px}
+@media (min-width:900px) and (max-height:720px){.flex-wrap:has(.ts-field) .ts-box{height:31px}}
 .ts-field{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
 .ts-label{flex:0 0 96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--heroui-font-size-small,14px);line-height:1.25;color:hsl(var(--heroui-foreground) / .72)}
 .ts-box{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 6px 0 10px;border-radius:var(--heroui-radius-medium,12px);border:1px solid #4556812e;background:#1b25398f;color:hsl(var(--heroui-foreground) / .92);transition:background .15s,border-color .15s}

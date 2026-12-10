@@ -1,6 +1,6 @@
 # Custom UI
 
-**Version 3.4** · by rzxu
+**Version 3.6** · by rzxu
 
 Changes how all of Nighty looks.
 

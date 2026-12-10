@@ -5,7 +5,7 @@ Scripts for [Nighty](https://nighty.one) by rzxu.
 | Script | Version | What it does |
 |---|---|---|
 | [Archivist](archivist) | 1.48 | Saves a server, channel, thread or DM to files on your PC. |
-| [Custom UI](custom-ui) | 3.4 | Changes how all of Nighty looks: colors, background, font, text size and corners. |
+| [Custom UI](custom-ui) | 3.6 | Changes how all of Nighty looks: colors, background, font, text size and corners. |
 
 ## How to install
 
